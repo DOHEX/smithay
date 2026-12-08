@@ -476,6 +476,7 @@ impl SurfaceBarrier {
             }
             group.surfaces.drain().map(|(surface, _)| surface).collect()
         });
+        #[allow(clippy::mutable_key_type)] // ClientId's Eq/Hash are stable.
         let mut seen_clients = HashSet::new();
         for surface in surfaces {
             let Ok(surface) = surface.upgrade() else {

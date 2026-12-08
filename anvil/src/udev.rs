@@ -1306,31 +1306,30 @@ impl AnvilState<UdevData> {
             .drm_output
             .with_pending_frame(|frame| frame.map(|frame| frame.presentation_mode));
 
-        if let Some(vblank_remaining_time) = vblank_remaining_time {
-            if presentation_mode != Some(PresentationMode::Async)
-                && vblank_remaining_time > frame_duration / 2
-            {
-                static WARN_ONCE: Once = Once::new();
-                WARN_ONCE.call_once(|| {
-                    warn!("display running faster than expected, throttling vblanks and disabling HwClock")
-                });
-                let throttled_time = tp
-                    .map(|tp| tp.saturating_add(vblank_remaining_time))
-                    .unwrap_or(Duration::ZERO);
-                let throttled_metadata = DrmEventMetadata {
-                    sequence: seq,
-                    time: DrmEventTime::Monotonic(throttled_time),
-                };
-                let timer_token = self
-                    .handle
-                    .insert_source(Timer::from_duration(vblank_remaining_time), move |_, _, data| {
-                        data.frame_finish(dev_id, crtc, &mut Some(throttled_metadata));
-                        TimeoutAction::Drop
-                    })
-                    .expect("failed to register vblank throttle timer");
-                surface.vblank_throttle_timer = Some(timer_token);
-                return;
-            }
+        if let Some(vblank_remaining_time) = vblank_remaining_time
+            && presentation_mode != Some(PresentationMode::Async)
+            && vblank_remaining_time > frame_duration / 2
+        {
+            static WARN_ONCE: Once = Once::new();
+            WARN_ONCE.call_once(|| {
+                warn!("display running faster than expected, throttling vblanks and disabling HwClock")
+            });
+            let throttled_time = tp
+                .map(|tp| tp.saturating_add(vblank_remaining_time))
+                .unwrap_or(Duration::ZERO);
+            let throttled_metadata = DrmEventMetadata {
+                sequence: seq,
+                time: DrmEventTime::Monotonic(throttled_time),
+            };
+            let timer_token = self
+                .handle
+                .insert_source(Timer::from_duration(vblank_remaining_time), move |_, _, data| {
+                    data.frame_finish(dev_id, crtc, &mut Some(throttled_metadata));
+                    TimeoutAction::Drop
+                })
+                .expect("failed to register vblank throttle timer");
+            surface.vblank_throttle_timer = Some(timer_token);
+            return;
         }
         surface.last_presentation_time = Some(clock);
 
