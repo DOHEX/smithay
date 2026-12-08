@@ -27,8 +27,8 @@ use std::sync::Arc;
 use drm::control::{Device as ControlDevice, RawResourceHandle, from_u32, plane, property};
 
 use super::DrmDeviceFd;
-use crate::backend::allocator::Fourcc;
 use super::error::{AccessError, Error};
+use crate::backend::allocator::Fourcc;
 use crate::utils::DevPath;
 
 use tracing::trace;
@@ -879,6 +879,10 @@ pub struct PostBlendEncode {
 
 impl PostBlendEncode {
     /// Creates the `GAMMA_LUT` blob (`struct drm_color_lut` entries) for this encode.
+    #[cfg_attr(
+        not(all(feature = "wayland_frontend", feature = "backend_gbm")),
+        allow(dead_code)
+    )]
     pub(super) fn create_gamma_lut(&self, device: &DrmDeviceFd, size: u32) -> Option<Arc<OwnedBlob>> {
         if size < 2 {
             return None;
@@ -894,6 +898,10 @@ impl PostBlendEncode {
     }
 }
 
+#[cfg_attr(
+    not(all(feature = "wayland_frontend", feature = "backend_gbm")),
+    allow(dead_code)
+)]
 fn to_unorm16(value: f64) -> u16 {
     (value.clamp(0.0, 1.0) * f64::from(u16::MAX)).round() as u16
 }
@@ -919,6 +927,10 @@ pub struct ResolvedColorPipeline {
     blobs: Vec<Arc<OwnedBlob>>,
     /// `Some(true)` if this carries a post-blend encode on the CRTC, `Some(false)` if it
     /// resets the CRTC gamma LUT.
+    #[cfg_attr(
+        not(all(feature = "wayland_frontend", feature = "backend_gbm")),
+        allow(dead_code)
+    )]
     post_blend: Option<bool>,
 }
 
@@ -935,12 +947,20 @@ impl ResolvedColorPipeline {
 
     /// Whether this carries a post-blend encode (`Some(true)`) or a reset of it
     /// (`Some(false)`) on the CRTC gamma LUT.
+    #[cfg_attr(
+        not(all(feature = "wayland_frontend", feature = "backend_gbm")),
+        allow(dead_code)
+    )]
     pub(super) fn post_blend(&self) -> Option<bool> {
         self.post_blend
     }
 
     /// A copy of `base` (or of a bypassed pipeline if `None`) that also sets the CRTC's
     /// `GAMMA_LUT` to `lut`, or resets it to no LUT.
+    #[cfg_attr(
+        not(all(feature = "wayland_frontend", feature = "backend_gbm")),
+        allow(dead_code)
+    )]
     pub(super) fn with_gamma_lut(
         base: Option<&ResolvedColorPipeline>,
         crtc: RawResourceHandle,
@@ -1345,7 +1365,10 @@ mod tests {
         assert_eq!(float(Fourcc::Abgr16161616f), ["NVIDIA FP Full", "NVIDIA FP Lite"]);
         assert_eq!(float(Fourcc::Xbgr16161616f), ["NVIDIA FP Full", "NVIDIA FP Lite"]);
         assert_eq!(float(Fourcc::Abgr2101010).len(), 4);
-        assert_eq!(nvidia_lite().effective_ops(Fourcc::Abgr2101010), Some(vec![true; 5]));
+        assert_eq!(
+            nvidia_lite().effective_ops(Fourcc::Abgr2101010),
+            Some(vec![true; 5])
+        );
 
         let linear_max = 1000. / 80.;
         let scrgb_linear = ScanoutColorTransform {
@@ -1356,7 +1379,12 @@ mod tests {
         };
         let (name, plan) = pipelines
             .iter()
-            .find_map(|p| Some((p.name.as_str(), scrgb_linear.plan_for_format(p, Fourcc::Xbgr16161616f)?)))
+            .find_map(|p| {
+                Some((
+                    p.name.as_str(),
+                    scrgb_linear.plan_for_format(p, Fourcc::Xbgr16161616f)?,
+                ))
+            })
             .unwrap();
         assert_eq!(name, "NVIDIA FP Lite");
         // The FMT matrix has no effect on FP16 surfaces, so the gain and gamut conversion land
